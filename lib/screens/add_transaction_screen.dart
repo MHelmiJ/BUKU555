@@ -187,8 +187,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         }
       }
 
+      final existingTransaction = widget.transaction;
+
       final transaction = db_model.Transaction(
-        id: widget.transaction?.id,
+        // Keep the SQLite ID so the database updates the existing row.
+        id: existingTransaction?.id,
+
+        // Keep the cloud ID so the edited transaction stays linked to the same
+        // cloud record.
+        syncId: existingTransaction?.syncId,
+
+        // Preserve the other sync metadata while rebuilding the edited transaction.
+        updatedAt: existingTransaction?.updatedAt,
+        deletedAt: existingTransaction?.deletedAt,
+
         type: _type,
         amountInCents: amountInCents,
         description: description,

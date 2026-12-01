@@ -11,16 +11,38 @@ import 'currency_preferences.dart';
 import 'receipt_storage.dart';
 import 'transaction_database.dart';
 
+enum TransactionExportStatus {
+  noTransactions,
+  cancelled,
+  ready,
+}
+
+class TransactionExportResult {
+  const TransactionExportResult.noTransactions()
+    : status = TransactionExportStatus.noTransactions,
+      missingReceiptCount = 0;
+
+  const TransactionExportResult.cancelled()
+    : status = TransactionExportStatus.cancelled,
+      missingReceiptCount = 0;
+
+  const TransactionExportResult.ready(this.missingReceiptCount)
+    : status = TransactionExportStatus.ready;
+
+  final TransactionExportStatus status;
+  final int missingReceiptCount;
+}
+
 class TransactionExporter {
   /// Returns null if there are no transactions.
   /// Otherwise returns the number of saved receipt files that were missing.
-  static Future<int?> exportAll({
+  static Future<TransactionExportResult> exportAll({
     Rect? sharePositionOrigin,
   }) async {
     final transactions = await TransactionDatabase.instance.getAll();
 
     if (transactions.isEmpty) {
-      return null;
+      return const TransactionExportResult.noTransactions();
     }
 
     final currency = CurrencyPreferences.instance.current.value;
@@ -106,7 +128,7 @@ class TransactionExporter {
     final zipBytes = ZipEncoder().encode(archive);
     await zipFile.writeAsBytes(zipBytes, flush: true);
 
-    await SharePlus.instance.share(
+    final shareResult = await SharePlus.instance.share(
       ShareParams(
         title: 'Export Buku555 data',
         subject: 'Buku555 transaction export',
@@ -116,7 +138,11 @@ class TransactionExporter {
       ),
     );
 
-    return missingReceiptCount;
+    if (shareResult.status == ShareResultStatus.dismissed) {
+      return const TransactionExportResult.cancelled();
+    }
+
+    return TransactionExportResult.ready(missingReceiptCount);
   }
 
   static String _amountFromCents(int cents) {

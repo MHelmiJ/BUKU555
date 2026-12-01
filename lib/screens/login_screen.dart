@@ -82,8 +82,6 @@ class _LoginScreenState extends State<LoginScreen> {
     required String hint,
     Widget? suffixIcon,
   }) {
-    final colors = Theme.of(context).colorScheme;
-
     return InputDecoration(
       hintText: hint,
       suffixIcon: suffixIcon,

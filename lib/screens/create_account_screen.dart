@@ -31,8 +31,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     String? helperText,
     Widget? suffixIcon,
   }) {
-    final colors = Theme.of(context).colorScheme;
-
     return InputDecoration(
       hintText: hint,
       helperText: helperText,

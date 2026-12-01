@@ -9,6 +9,7 @@ import 'package:buku555/data/transaction_exporter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:buku555/data/transaction_importer.dart';
 import 'package:buku555/data/receipt_storage.dart';
+import 'package:buku555/data/transaction_sync_service.dart';
 
 // import 'package:buku555/data/theme_preferences.dart';
 
@@ -23,6 +24,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // final bool _notificationEnable = true;
   bool _isSigningOut = false;
   bool _isResettingLocalData = false;
+  bool _isSyncing = false;
+  String _cloudSyncStatus = 'Tap to sync';
+
+  Future<void> _syncTransactions() async {
+    if (_isSyncing) return;
+
+    setState(() {
+      _isSyncing = true;
+      _cloudSyncStatus = 'Syncing…';
+    });
+
+    try {
+      await TransactionSyncService.instance.syncNow();
+
+      if (!mounted) return;
+
+      setState(() {
+        _cloudSyncStatus = 'Synced';
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Transactions synced')),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Transaction sync failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) return;
+
+      setState(() {
+        _cloudSyncStatus = 'Sync failed';
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not sync. Check your sign-in and connection.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSyncing = false;
+        });
+      }
+    }
+  }
 
   Future<void> _chooseCurrency() async {
     final transactions = await TransactionDatabase.instance.getAll();
@@ -121,13 +168,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ? renderObject.localToGlobal(Offset.zero) & renderObject.size
           : null;
 
-      final missingReceiptCount = await TransactionExporter.exportAll(
+      final result = await TransactionExporter.exportAll(
         sharePositionOrigin: sharePositionOrigin,
       );
 
-      if (!mounted) return;
+      if (!mounted || result.status == TransactionExportStatus.cancelled) {
+        return;
+      }
 
-      if (missingReceiptCount == null) {
+      if (result.status == TransactionExportStatus.noTransactions) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
@@ -135,19 +184,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               content: Text('No transactions to export yet.'),
             ),
           );
-      } else {
-        final message = missingReceiptCount == 0
-            ? 'Export file is ready.'
-            : missingReceiptCount == 1
-            ? 'Export file is ready. 1 receipt image was missing.'
-            : 'Export file is ready. $missingReceiptCount receipt images were missing.';
-
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(message)),
-          );
+        return;
       }
+
+      final missingReceiptCount = result.missingReceiptCount;
+      final message = missingReceiptCount == 0
+          ? 'Export file is ready.'
+          : missingReceiptCount == 1
+          ? 'Export file is ready. 1 receipt image was missing.'
+          : 'Export file is ready. $missingReceiptCount receipt images were missing.';
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(message)),
+        );
     } catch (error) {
       debugPrint('Could not export transactions: $error');
 
@@ -315,10 +366,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Reset data?'),
+        title: const Text('Reset this device?'),
         content: const Text(
-          'This permanently deletes all transactions and receipt images. '
-          'Your account and currency setting will remain.',
+          'This deletes transactions and receipt images from this device only. '
+          'Synced cloud data remains and may return when you sync.',
         ),
         actions: [
           TextButton(
@@ -330,7 +381,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               foregroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Reset'),
+            child: const Text('Reset this device'),
           ),
         ],
       ),
@@ -440,10 +491,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Import Data',
                   onTap: _importTransactions,
                 ),
-                const _SettingsRow(
+                _SettingsRow(
                   icon: Icons.cloud_outlined,
                   title: 'Cloud Sync',
-                  value: 'Off',
+                  value: _isSyncing ? 'Syncing…' : _cloudSyncStatus,
+                  onTap: () => _syncTransactions(),
                 ),
                 _SettingsRow(
                   icon: Icons.delete_outline,
@@ -571,7 +623,6 @@ class _SettingsRow extends StatelessWidget {
     required this.icon,
     required this.title,
     this.value,
-    this.trailing,
     this.showChevron = true,
     this.onTap,
     this.isDestructive = false,
@@ -580,7 +631,6 @@ class _SettingsRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? value;
-  final Widget? trailing;
   final bool showChevron;
   final VoidCallback? onTap;
   final bool isDestructive;
@@ -614,9 +664,7 @@ class _SettingsRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
-              if (trailing != null)
-                trailing!
-              else if (showChevron)
+              if (showChevron)
                 Icon(
                   Icons.chevron_right,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
