@@ -191,8 +191,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final message = missingReceiptCount == 0
           ? 'Export file is ready.'
           : missingReceiptCount == 1
-          ? 'Export file is ready. 1 receipt image was missing.'
-          : 'Export file is ready. $missingReceiptCount receipt images were missing.';
+          ? 'Export file is ready. 1 receipt image is missing.'
+          : 'Export file is ready. $missingReceiptCount receipt images is missing.';
 
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -398,7 +398,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await ReceiptStorage.deleteAll();
 
       if (!mounted) return;
-      _showSettingsMessage('App transactions and receipts were deleted.');
+      _showSettingsMessage(
+        'This device’s transactions and receipts has been deleted. Cloud data remains.',
+      );
     } catch (error, stackTrace) {
       debugPrint('Could not reset app data: $error');
       debugPrintStack(stackTrace: stackTrace);

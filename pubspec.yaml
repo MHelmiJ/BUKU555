@@ -47,10 +47,10 @@ dependencies:
   file_picker: ^13.4.1
   amplify_flutter: ^2.16.0
   amplify_auth_cognito: ^2.16.0
-  amplify_api: ^2.16.0
-  uuid: ^4.6.0
 
 
+  amplify_api: any
+  uuid: any
 dev_dependencies:
   flutter_test:
     sdk: flutter
