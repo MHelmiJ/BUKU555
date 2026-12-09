@@ -24,7 +24,7 @@ class TransactionScreenState extends State<TransactionScreen> {
   bool _isLoading = true;
   String? _errorMessage;
 
-  bool _isSearching = false;
+  final bool _isSearching = false;
   int _filterRequestId = 0;
   String _searchQuery = '';
   String _selectedType = 'All';
@@ -338,46 +338,15 @@ class TransactionScreenState extends State<TransactionScreen> {
         );
     return Scaffold(
       appBar: AppBar(
-        title: _isSearching
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search description or category',
-                  border: InputBorder.none,
-                ),
-                onChanged: (value) async {
-                  setState(() {
-                    _searchQuery = value;
-                  });
-
-                  await _refreshVisibleTransactions();
-                },
-              )
-            : const Text(
-                'Transactions',
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+        title: const Text(
+          'Transactions',
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         centerTitle: false,
         actions: [
-          IconButton(
-            tooltip: _isSearching ? 'Close search' : 'Search',
-            icon: Icon(_isSearching ? Icons.close : Icons.search),
-            onPressed: () {
-              setState(() {
-                if (_isSearching) {
-                  _searchController.clear();
-                  _searchQuery = '';
-                  _isSearching = false;
-                } else {
-                  _isSearching = true;
-                }
-              });
-            },
-          ),
           IconButton(
             tooltip: 'Filter by date',
             icon: Icon(
@@ -394,6 +363,55 @@ class TransactionScreenState extends State<TransactionScreen> {
         padding: const EdgeInsets.fromLTRB(15, 8, 15, 0),
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SizedBox(
+                height: 52,
+                child: TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value;
+                    });
+                    _refreshVisibleTransactions();
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Search transactions',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _searchController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = '';
+                              });
+                              _refreshVisibleTransactions();
+                            },
+                          ),
+                    filled: true,
+                    fillColor: Theme.of(context).colorScheme.surface,
+                    contentPadding: EdgeInsets.zero,
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             Row(
               children: [
                 Expanded(
