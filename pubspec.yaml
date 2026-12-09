@@ -51,6 +51,7 @@ dependencies:
 
   amplify_api: any
   uuid: any
+  amplify_core: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

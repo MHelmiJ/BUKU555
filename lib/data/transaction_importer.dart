@@ -31,6 +31,7 @@ class PreparedTransactionImport {
 
 class _PendingTransaction {
   const _PendingTransaction({
+    this.syncId,
     required this.type,
     required this.amountInCents,
     required this.description,
@@ -41,6 +42,8 @@ class _PendingTransaction {
     required this.receiptExtension,
   });
 
+
+  final String? syncId;
   final TransactionType type;
   final int amountInCents;
   final String description;
@@ -135,6 +138,9 @@ class TransactionImporter {
     var missingReceiptCount = 0;
 
     for (final row in rows) {
+      final syncIdText = _text(row, 'Sync ID').trim();
+      final syncId = syncIdText.isEmpty ? null : syncIdText;
+
       final dateText = _requiredText(row, 'Date');
       final date = DateTime.tryParse(dateText);
 
@@ -201,6 +207,7 @@ class TransactionImporter {
 
       pendingTransactions.add(
         _PendingTransaction(
+          syncId: syncId,
           type: type,
           amountInCents: amountInCents,
           description: description,
@@ -259,7 +266,7 @@ class TransactionImporter {
 
         transactionsToInsert.add(
           model.Transaction(
-            // Leave id null so SQLite assigns a new local ID.
+            syncId: pending.syncId,
             type: pending.type,
             amountInCents: pending.amountInCents,
             description: pending.description,

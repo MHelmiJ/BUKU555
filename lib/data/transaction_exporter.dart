@@ -57,6 +57,7 @@ class TransactionExporter {
         'Currency',
         'Notes',
         'Receipt file',
+        'Sync ID',
       ],
     ];
 
@@ -102,6 +103,7 @@ class TransactionExporter {
         currency.code,
         transaction.notes ?? '',
         receiptFileInZip,
+        transaction.syncId ?? '',
       ]);
     }
 
