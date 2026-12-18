@@ -33,11 +33,34 @@ const List<Category> incomeCategories = [
   Category(name: 'Bonus', icon: Icons.paid, color: Colors.grey),
   Category(name: 'Others', icon: Icons.more_horiz, color: Colors.grey),
 ];
+const List<Category> savingsCategories = [
+  Category(
+    name: 'Emergency Fund',
+    icon: Icons.savings_outlined,
+    color: Colors.grey,
+  ),
+  Category(
+    name: 'Travel',
+    icon: Icons.flight,
+    color: Colors.grey,
+  ),
+  Category(
+    name: 'Home',
+    icon: Icons.home_outlined,
+    color: Colors.grey,
+  ),
+  Category(
+    name: 'Other Savings',
+    icon: Icons.more_horiz,
+    color: Colors.grey,
+  ),
+];
 
 extension TransactionTypeCategories on TransactionType {
   List<Category> get categories => switch (this) {
     TransactionType.expense => expenseCategories,
     TransactionType.income => incomeCategories,
+    TransactionType.savings => savingsCategories,
   };
 
   Category get defaultCategory => categories.first;

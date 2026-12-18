@@ -151,6 +151,9 @@ class TransactionDatabase {
     } else if (type == 'Expense') {
       conditions.add('type = ?');
       arguments.add('expense');
+    } else if (type == 'Savings') {
+      conditions.add('type = ?');
+      arguments.add('savings');
     }
 
     // Search both the description and category.

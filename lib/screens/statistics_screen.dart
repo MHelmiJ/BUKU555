@@ -10,7 +10,7 @@ import 'package:buku555/widgets/pill_toggle.dart';
 import 'package:buku555/data/currency_preferences.dart';
 import 'package:buku555/utils/money_formatter.dart';
 
-enum _StatisticsTab { expenses, income }
+enum _StatisticsTab { expenses, income, savings }
 
 enum _StatisticsPeriod { thisMonth, lastMonth, last12Months }
 
@@ -26,6 +26,7 @@ extension on _StatisticsTab {
   String get tabLabel => switch (this) {
     _StatisticsTab.expenses => 'Expenses',
     _StatisticsTab.income => 'Income',
+    _StatisticsTab.savings => 'Savings',
   };
 }
 
@@ -114,13 +115,17 @@ class StatisticsScreenState extends State<StatisticsScreen> {
     }).toList();
   }
 
-  bool get _showIncome => _selectedTab == _StatisticsTab.income;
+  TransactionType get _selectedTransactionType => switch (_selectedTab) {
+    _StatisticsTab.expenses => TransactionType.expense,
+    _StatisticsTab.income => TransactionType.income,
+    _StatisticsTab.savings => TransactionType.savings,
+  };
 
   List<db_model.Transaction> get _chartTransactions {
-    final type = _showIncome ? TransactionType.income : TransactionType.expense;
-
     return _periodTransactions
-        .where((transaction) => transaction.type == type)
+        .where(
+          (transaction) => transaction.type == _selectedTransactionType,
+        )
         .toList();
   }
 
@@ -357,9 +362,11 @@ class StatisticsScreenState extends State<StatisticsScreen> {
       totals.map((amount) => amount / 100).toList(),
     );
 
-    final title = _selectedPeriod == _StatisticsPeriod.last12Months
-        ? (_showIncome ? 'Income by Month' : 'Expenses by Month')
-        : (_showIncome ? 'Income by Week' : 'Expenses by Week');
+    final timeLabel = _selectedPeriod == _StatisticsPeriod.last12Months
+        ? 'Month'
+        : 'Week';
+
+    final title = '${_selectedTab.tabLabel} by $timeLabel';
 
     return _StatisticsCard(
       child: Column(
@@ -413,7 +420,13 @@ class StatisticsScreenState extends State<StatisticsScreen> {
                               BarChartRodData(
                                 toY: totals[index] / 100,
                                 width: 12,
-                                color: _showIncome ? Colors.green : Colors.red,
+                                color: switch (_selectedTab) {
+                                  _StatisticsTab.expenses => Colors.red,
+                                  _StatisticsTab.income => Colors.green,
+                                  _StatisticsTab.savings => Theme.of(
+                                    context,
+                                  ).colorScheme.primary,
+                                },
                                 borderRadius: BorderRadius.zero,
                               ),
                             ],
@@ -579,9 +592,7 @@ class StatisticsScreenState extends State<StatisticsScreen> {
     MapEntry<String, int> entry,
     int colorIndex,
   ) {
-    final percentage = _totalCents == 0
-        ? 0
-        : (entry.value / _totalCents * 100).round();
+    final percentage = _totalCents == 0 ? 0.0 : entry.value / _totalCents * 100;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -617,7 +628,7 @@ class StatisticsScreenState extends State<StatisticsScreen> {
           ),
           const SizedBox(width: 8),
           Text(
-            '$percentage%',
+            '${percentage.toStringAsFixed(1)}%',
             style: const TextStyle(fontSize: 13, fontWeight: .w500),
           ),
         ],

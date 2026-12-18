@@ -6,6 +6,7 @@ import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
 import 'amplify_outputs.dart';
 import 'package:amplify_api/amplify_api.dart';
 import 'models/cloud/ModelProvider.dart';
+import 'package:flutter/services.dart';
 
 const _pageBackground = Color(0xFFF3F6F4);
 const _brandTeal = Color(0xFF008577);
@@ -13,6 +14,11 @@ const _fieldOutlineTeal = Color(0xFF9ADBD2);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
+
   final startupTimer = Stopwatch()..start();
 
   await CurrencyPreferences.instance.load();

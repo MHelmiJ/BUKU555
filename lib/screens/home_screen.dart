@@ -1,10 +1,12 @@
 import 'package:buku555/data/transaction_database.dart';
 import 'package:buku555/models/transaction.dart' as db_model;
+import 'package:buku555/models/transaction_type.dart';
 import 'package:buku555/widgets/currency_amount.dart';
 import 'package:buku555/widgets/reusable_card.dart';
 import 'package:buku555/widgets/circle_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:buku555/models/transaction_kind.dart';
+import 'package:buku555/widgets/savings_summary_strip.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -82,7 +84,14 @@ class HomeScreenState extends State<HomeScreen> {
           (total, transaction) => total + transaction.amountInCents,
         );
 
-    return income - expenses;
+    final savings = monthTransactions
+        .where((transaction) => transaction.type == TransactionType.savings)
+        .fold<int>(
+          0,
+          (total, transaction) => total + transaction.amountInCents,
+        );
+
+    return income - expenses - savings;
   }
 
   @override
@@ -112,7 +121,14 @@ class HomeScreenState extends State<HomeScreen> {
           (total, transaction) => total + transaction.amountInCents,
         );
 
-    final totalBalance = income - expenses;
+    final savings = currentMonthTransactions
+        .where((transaction) => transaction.type == TransactionType.savings)
+        .fold<int>(
+          0,
+          (total, transaction) => total + transaction.amountInCents,
+        );
+
+    final totalBalance = income - expenses - savings;
     final previousMonth = DateTime(now.year, now.month - 1);
     final previousMonthBalance = _balanceForMonth(
       previousMonth.year,
@@ -168,7 +184,7 @@ class HomeScreenState extends State<HomeScreen> {
           children: [
             Container(
               width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 140),
+              constraints: const BoxConstraints(minHeight: 100),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
@@ -208,25 +224,25 @@ class HomeScreenState extends State<HomeScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 15),
-                  Row(
-                    children: [
-                      Icon(
-                        changeIcon,
-                        color: Colors.white,
-                        size: 14,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        changeText,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+                  // const SizedBox(height: 15),
+                  // Row(
+                  //   children: [
+                  //     Icon(
+                  //       changeIcon,
+                  //       color: Colors.white,
+                  //       size: 14,
+                  //     ),
+                  //     const SizedBox(width: 2),
+                  //     Text(
+                  //       changeText,
+                  //       style: const TextStyle(
+                  //         color: Colors.white,
+                  //         fontSize: 14,
+                  //         fontWeight: FontWeight.w600,
+                  //       ),
+                  //     ),
+                  //   ],
+                  // ),
                 ],
               ),
             ),
@@ -255,6 +271,11 @@ class HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            SavingsSummaryStrip(
+              label: 'Savings this month',
+              amountInCents: savings,
             ),
             const SizedBox(height: 18),
             const Text(
@@ -306,9 +327,9 @@ class _RecentTransactionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isIncome = transaction.type == TransactionType.income;
-    final color = _categoryColor(transaction.category, isIncome);
+    final typeColor = transaction.type.color;
+    final amountPrefix = transaction.type.amountPrefix;
     final icon = _categoryIcon(transaction.category, isIncome);
-    final sign = isIncome ? '+' : '-';
 
     return SizedBox(
       height: 72,
@@ -317,7 +338,7 @@ class _RecentTransactionRow extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 25,
-            backgroundColor: color,
+            backgroundColor: typeColor,
             child: Icon(icon, color: Colors.white, size: 24),
           ),
           const SizedBox(width: 12),
@@ -355,11 +376,11 @@ class _RecentTransactionRow extends StatelessWidget {
           const SizedBox(width: 8),
           CurrencyAmount(
             amountInCents: transaction.amountInCents,
-            prefix: sign,
+            prefix: amountPrefix,
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: isIncome ? Colors.green[800] : Colors.red,
+              color: typeColor,
             ),
           ),
         ],

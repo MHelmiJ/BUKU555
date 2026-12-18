@@ -41,7 +41,7 @@ class PillToggle<T> extends StatelessWidget {
       height: 50,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Color.lerp(scheme.surface, scheme.primary, 0.05)!,
+        color: Color.lerp(scheme.surface, scheme.primary, 0.09)!,
         borderRadius: BorderRadius.circular(30),
       ),
       child: Stack(

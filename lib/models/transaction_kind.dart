@@ -1,1 +1,1 @@
-enum TransactionType { expense, income }
+enum TransactionType { expense, income, savings }

@@ -1,3 +1,4 @@
+import 'package:buku555/models/transaction_type.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:buku555/screens/add_transaction_screen.dart';
 import 'package:buku555/data/transaction_database.dart';
@@ -9,6 +10,7 @@ import 'package:buku555/widgets/circle_icon.dart';
 import 'package:buku555/widgets/pill_toggle.dart';
 import 'package:buku555/models/transaction_kind.dart';
 import 'package:buku555/data/transaction_sync_service.dart';
+import 'package:buku555/widgets/savings_summary_strip.dart';
 
 class TransactionScreen extends StatefulWidget {
   const TransactionScreen({super.key});
@@ -25,7 +27,7 @@ class TransactionScreenState extends State<TransactionScreen> {
   bool _isLoading = true;
   String? _errorMessage;
 
-  final bool _isSearching = false;
+  // final bool _isSearching = false;
   int _filterRequestId = 0;
   String _searchQuery = '';
   String _selectedType = 'All';
@@ -160,7 +162,8 @@ class TransactionScreenState extends State<TransactionScreen> {
       context: context,
       builder: (dialogContext) {
         final colors = Theme.of(dialogContext).colorScheme;
-        final isIncome = transaction.type == TransactionType.income;
+        final typeColor = transaction.type.color;
+        final amountPrefix = transaction.type.amountPrefix;
         final category = _findCategory(transaction.category);
         final note = transaction.notes?.trim();
 
@@ -181,7 +184,7 @@ class TransactionScreenState extends State<TransactionScreen> {
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: isIncome ? Colors.green : Colors.red,
+                    backgroundColor: typeColor,
                     child: Icon(category.icon, color: Colors.white),
                   ),
                   const SizedBox(width: 12),
@@ -212,9 +215,9 @@ class TransactionScreenState extends State<TransactionScreen> {
                       alignment: Alignment.centerRight,
                       child: CurrencyAmount(
                         amountInCents: transaction.amountInCents,
-                        prefix: isIncome ? '+' : '-',
+                        prefix: amountPrefix,
                         style: TextStyle(
-                          color: isIncome ? Colors.green[800] : Colors.red,
+                          color: typeColor,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -339,6 +342,15 @@ class TransactionScreenState extends State<TransactionScreen> {
           0,
           (total, transaction) => total + transaction.amountInCents,
         );
+
+    final savings = transactionsInSummaryPeriod
+        .where(
+          (transaction) => transaction.type == TransactionType.savings,
+        )
+        .fold<int>(
+          0,
+          (total, transaction) => total + transaction.amountInCents,
+        );
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -440,6 +452,13 @@ class TransactionScreenState extends State<TransactionScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+            SavingsSummaryStrip(
+              label: selectedRange == null
+                  ? 'Savings this month'
+                  : 'Savings in selected period',
+              amountInCents: savings,
+            ),
             const SizedBox(height: 16),
             PillToggle<String>(
               selected: _selectedType,
@@ -464,6 +483,11 @@ class TransactionScreenState extends State<TransactionScreen> {
                 PillToggleOption(
                   value: 'Expense',
                   label: 'Expense',
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                PillToggleOption(
+                  value: 'Savings',
+                  label: 'Savings',
                   color: Theme.of(context).colorScheme.primary,
                 ),
               ],
@@ -569,7 +593,8 @@ class TransactionScreenState extends State<TransactionScreen> {
   }
 
   Widget _buildTransactionRow(db_model.Transaction transaction) {
-    final isIncome = transaction.type == TransactionType.income;
+    final typeColor = transaction.type.color;
+    final amountPrefix = transaction.type.amountPrefix;
     final category = _findCategory(transaction.category);
 
     return Dismissible(
@@ -632,7 +657,7 @@ class TransactionScreenState extends State<TransactionScreen> {
 
           // Keep your existing leading, title, subtitle, and trailing widgets.
           leading: CircleAvatar(
-            backgroundColor: isIncome ? Colors.green : Colors.red,
+            backgroundColor: typeColor,
             child: Icon(category.icon, color: Colors.white),
           ),
           title: Text(
@@ -652,9 +677,9 @@ class TransactionScreenState extends State<TransactionScreen> {
             children: [
               CurrencyAmount(
                 amountInCents: transaction.amountInCents,
-                prefix: isIncome ? '+' : '-',
+                prefix: amountPrefix,
                 style: TextStyle(
-                  color: isIncome ? Colors.green[800] : Colors.red,
+                  color: typeColor,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -668,7 +693,11 @@ class TransactionScreenState extends State<TransactionScreen> {
   }
 
   Category _findCategory(String categoryName) {
-    for (final category in [...expenseCategories, ...incomeCategories]) {
+    for (final category in [
+      ...expenseCategories,
+      ...incomeCategories,
+      ...savingsCategories,
+    ]) {
       if (category.name.toLowerCase() == categoryName.toLowerCase()) {
         return category;
       }
