@@ -254,6 +254,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       await TransactionImporter.importPrepared(prepared);
 
+      TransactionSyncService.instance.scheduleSync();
+
       if (!mounted) return;
 
       final missing = prepared.missingReceiptCount;
@@ -493,11 +495,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Import Data',
                   onTap: _importTransactions,
                 ),
-                _SettingsRow(
-                  icon: Icons.cloud_outlined,
-                  title: 'Cloud Sync',
-                  value: _isSyncing ? 'Syncing…' : _cloudSyncStatus,
-                  onTap: () => _syncTransactions(),
+                ValueListenableBuilder<String>(
+                  valueListenable:
+                      TransactionSyncService.instance.statusMessage,
+                  builder: (context, statusMessage, _) {
+                    return _SettingsRow(
+                      icon: Icons.cloud_outlined,
+                      title: 'Cloud Sync',
+                      value: _isSyncing ? 'Syncing…' : statusMessage,
+                      onTap: _syncTransactions,
+                    );
+                  },
                 ),
                 _SettingsRow(
                   icon: Icons.delete_outline,

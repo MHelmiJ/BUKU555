@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:flutter/foundation.dart';
+
 import '../models/cloud/CloudTransaction.dart';
 import '../models/transaction.dart';
 import '../models/transaction_kind.dart';
@@ -9,6 +13,11 @@ class TransactionSyncService {
   TransactionSyncService._();
 
   static final TransactionSyncService instance = TransactionSyncService._();
+  final ValueNotifier<String> statusMessage = ValueNotifier('Tap to sync');
+
+  Timer? _syncDebounceTimer;
+  Future<void>? _activeSync;
+  bool _syncRequestedAgain = false;
 
   String _dateOnlyText(DateTime date) {
     final year = date.year.toString().padLeft(4, '0');
@@ -22,7 +31,59 @@ class TransactionSyncService {
     return TemporalDate.fromString(_dateOnlyText(date));
   }
 
-  Future<void> syncNow() async {
+  /// Waits briefly so several quick changes can be sent in one sync.
+  void scheduleSync() {
+    _syncDebounceTimer?.cancel();
+
+    _syncDebounceTimer = Timer(const Duration(seconds: 2), () {
+      _syncDebounceTimer = null;
+
+      unawaited(
+        syncNow().catchError((Object error, StackTrace stackTrace) {
+          debugPrint('Automatic transaction sync failed: $error');
+          debugPrintStack(stackTrace: stackTrace);
+        }),
+      );
+    });
+  }
+
+  /// Runs one sync at a time. A request made during a sync causes one more
+  /// sync afterward, so a change saved during the first sync is not missed.
+  Future<void> syncNow() {
+    final activeSync = _activeSync;
+
+    if (activeSync != null) {
+      _syncRequestedAgain = true;
+      return activeSync;
+    }
+
+    final newSync = _runQueuedSyncs();
+    _activeSync = newSync;
+
+    return newSync.whenComplete(() {
+      if (identical(_activeSync, newSync)) {
+        _activeSync = null;
+      }
+    });
+  }
+
+  Future<void> _runQueuedSyncs() async {
+    statusMessage.value = 'Syncing…';
+
+    try {
+      do {
+        _syncRequestedAgain = false;
+        await _syncOnce();
+      } while (_syncRequestedAgain);
+
+      statusMessage.value = 'Synced';
+    } catch (_) {
+      statusMessage.value = 'Sync failed';
+      rethrow;
+    }
+  }
+
+  Future<void> _syncOnce() async {
     final session = await Amplify.Auth.fetchAuthSession();
 
     if (!session.isSignedIn) {

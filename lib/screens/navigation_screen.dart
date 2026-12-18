@@ -5,6 +5,8 @@ import 'package:buku555/screens/home_screen.dart';
 import 'package:buku555/screens/settings_screen.dart';
 import 'package:buku555/screens/statistics_screen.dart';
 import 'package:buku555/screens/transaction_screen.dart';
+import 'dart:async';
+import 'package:buku555/data/transaction_sync_service.dart';
 
 class _LowerCenterDockedFabLocation extends FloatingActionButtonLocation {
   const _LowerCenterDockedFabLocation(this.offsetY);
@@ -28,8 +30,56 @@ class NavigationScreen extends StatefulWidget {
   State<NavigationScreen> createState() => _NavigationScreenState();
 }
 
-class _NavigationScreenState extends State<NavigationScreen> {
+class _NavigationScreenState extends State<NavigationScreen>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addObserver(this);
+
+    // Wait until the screen is built before refreshing its child screens.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_syncAndRefreshCurrentScreen());
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_syncAndRefreshCurrentScreen());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _syncAndRefreshCurrentScreen() async {
+    try {
+      await TransactionSyncService.instance.syncNow();
+
+      if (!mounted) return;
+
+      // Refresh the tab the user is looking at. Other tabs reload when selected.
+      if (_selectedIndex == 0) {
+        await _homeScreenKey.currentState?.reloadRecentTransactions();
+      } else if (_selectedIndex == 1) {
+        await _transactionScreenKey.currentState?.reload();
+      } else if (_selectedIndex == 2) {
+        await _statisticsScreenKey.currentState?.reload();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Automatic transaction sync failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
 
   final GlobalKey<HomeScreenState> _homeScreenKey =
       GlobalKey<HomeScreenState>();

@@ -8,6 +8,7 @@ import 'package:buku555/widgets/currency_amount.dart';
 import 'package:buku555/widgets/circle_icon.dart';
 import 'package:buku555/widgets/pill_toggle.dart';
 import 'package:buku555/models/transaction_kind.dart';
+import 'package:buku555/data/transaction_sync_service.dart';
 
 class TransactionScreen extends StatefulWidget {
   const TransactionScreen({super.key});
@@ -120,6 +121,8 @@ class TransactionScreenState extends State<TransactionScreen> {
       if (deletedRows == 0) {
         throw StateError('The transaction was not found.');
       }
+
+      TransactionSyncService.instance.scheduleSync();
 
       await reload();
 

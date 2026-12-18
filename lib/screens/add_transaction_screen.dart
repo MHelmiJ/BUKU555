@@ -12,6 +12,7 @@ import 'package:buku555/data/currency_preferences.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:buku555/data/receipt_storage.dart';
+import 'package:buku555/data/transaction_sync_service.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final db_model.Transaction? transaction;
@@ -228,6 +229,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           debugPrint('Could not remove old receipt file: $error');
         }
       }
+
+      TransactionSyncService.instance.scheduleSync();
 
       if (!mounted) return;
       FocusScope.of(context).unfocus();
