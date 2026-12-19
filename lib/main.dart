@@ -7,6 +7,7 @@ import 'amplify_outputs.dart';
 import 'package:amplify_api/amplify_api.dart';
 import 'models/cloud/ModelProvider.dart';
 import 'package:flutter/services.dart';
+import 'package:buku555/data/daily_reminder_service.dart';
 
 const _pageBackground = Color(0xFFF3F6F4);
 const _brandTeal = Color(0xFF008577);
@@ -14,6 +15,9 @@ const _fieldOutlineTeal = Color(0xFF9ADBD2);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await DailyReminderService.instance.initialize();
+  await DailyReminderService.instance.checkIfAppWasOpenedFromNotification();
 
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,

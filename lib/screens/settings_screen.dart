@@ -1,15 +1,19 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:buku555/data/currency_preferences.dart';
-import 'package:buku555/data/transaction_database.dart';
-import 'package:buku555/models/app_currency.dart';
-import 'package:amplify_flutter/amplify_flutter.dart';
+import 'dart:async';
+
 import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
-import 'package:buku555/screens/login_screen.dart';
-import 'package:buku555/data/transaction_exporter.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:buku555/data/transaction_importer.dart';
+import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:buku555/data/currency_preferences.dart';
+import 'package:buku555/data/daily_reminder_service.dart';
 import 'package:buku555/data/receipt_storage.dart';
+import 'package:buku555/data/transaction_database.dart';
+import 'package:buku555/data/transaction_exporter.dart';
+import 'package:buku555/data/transaction_importer.dart';
 import 'package:buku555/data/transaction_sync_service.dart';
+import 'package:buku555/models/app_currency.dart';
+import 'package:buku555/screens/login_screen.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // import 'package:buku555/data/theme_preferences.dart';
 
@@ -21,11 +25,171 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  // final bool _notificationEnable = true;
   bool _isSigningOut = false;
   bool _isResettingLocalData = false;
   bool _isSyncing = false;
   String _cloudSyncStatus = 'Tap to sync';
+
+  static const String _reminderEnabledKey = 'daily_reminder_enabled';
+  static const String _reminderHourKey = 'daily_reminder_hour';
+  static const String _reminderMinuteKey = 'daily_reminder_minute';
+
+  final SharedPreferencesAsync _reminderPreferences = SharedPreferencesAsync();
+
+  bool _isDailyReminderEnabled = false;
+  bool _isLoadingReminder = true;
+  TimeOfDay _dailyReminderTime = const TimeOfDay(hour: 20, minute: 0);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadDailyReminderSettings());
+  }
+
+  Future<void> _loadDailyReminderSettings() async {
+    try {
+      final enabled =
+          await _reminderPreferences.getBool(_reminderEnabledKey) ?? false;
+      final hour = await _reminderPreferences.getInt(_reminderHourKey) ?? 20;
+      final minute = await _reminderPreferences.getInt(_reminderMinuteKey) ?? 0;
+
+      if (enabled) {
+        await DailyReminderService.instance.scheduleDailyReminder(
+          hour: hour,
+          minute: minute,
+        );
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _isDailyReminderEnabled = enabled;
+        _dailyReminderTime = TimeOfDay(hour: hour, minute: minute);
+        _isLoadingReminder = false;
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Could not load daily reminder settings: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) return;
+
+      setState(() {
+        _isDailyReminderEnabled = false;
+        _isLoadingReminder = false;
+      });
+    }
+  }
+
+  Future<void> _setDailyReminder(bool enabled) async {
+    if (!enabled) {
+      try {
+        await DailyReminderService.instance.cancelDailyReminder();
+        await _reminderPreferences.setBool(_reminderEnabledKey, false);
+
+        if (!mounted) return;
+
+        setState(() {
+          _isDailyReminderEnabled = false;
+        });
+      } catch (error, stackTrace) {
+        debugPrint('Could not turn off daily reminder: $error');
+        debugPrintStack(stackTrace: stackTrace);
+
+        if (!mounted) return;
+
+        _showSettingsMessage('Could not turn off the reminder.');
+      }
+
+      return;
+    }
+
+    final chosenTime = await showTimePicker(
+      context: context,
+      initialTime: _dailyReminderTime,
+    );
+
+    // If the user cancels the time picker, leave the reminder off.
+    if (chosenTime == null || !mounted) return;
+
+    try {
+      final permissionGranted = await DailyReminderService.instance
+          .requestPermission();
+
+      if (!permissionGranted) {
+        _showSettingsMessage(
+          'Allow notifications to turn on the reminder.',
+        );
+        return;
+      }
+
+      await DailyReminderService.instance.scheduleDailyReminder(
+        hour: chosenTime.hour,
+        minute: chosenTime.minute,
+      );
+
+      await _reminderPreferences.setInt(
+        _reminderHourKey,
+        chosenTime.hour,
+      );
+      await _reminderPreferences.setInt(
+        _reminderMinuteKey,
+        chosenTime.minute,
+      );
+      await _reminderPreferences.setBool(_reminderEnabledKey, true);
+
+      if (!mounted) return;
+
+      setState(() {
+        _isDailyReminderEnabled = true;
+        _dailyReminderTime = chosenTime;
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Could not turn on daily reminder: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) return;
+
+      _showSettingsMessage('Could not schedule the reminder.');
+    }
+  }
+
+  Future<void> _changeDailyReminderTime() async {
+    final chosenTime = await showTimePicker(
+      context: context,
+      initialTime: _dailyReminderTime,
+    );
+
+    if (chosenTime == null || !mounted) return;
+
+    try {
+      await DailyReminderService.instance.scheduleDailyReminder(
+        hour: chosenTime.hour,
+        minute: chosenTime.minute,
+      );
+
+      await _reminderPreferences.setInt(
+        _reminderHourKey,
+        chosenTime.hour,
+      );
+      await _reminderPreferences.setInt(
+        _reminderMinuteKey,
+        chosenTime.minute,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _dailyReminderTime = chosenTime;
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Could not change reminder time: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) return;
+
+      _showSettingsMessage('Could not change the reminder time.');
+    }
+  }
 
   Future<void> _syncTransactions() async {
     if (_isSyncing) return;
@@ -77,7 +241,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
 
     // Existing transactions are assumed to use the current currency.
-    // Changing it here would relabel their amounts without converting them.
+    // Changing it would relabel their amounts without converting them.
     if (transactions.isNotEmpty) {
       await showDialog<void>(
         context: context,
@@ -134,7 +298,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // Future<void> _chooseTheme() async {
   //   final currentMode = ThemePreferences.instance.current.value;
-
+  //
   //   final selectedMode = await showDialog<ThemeMode>(
   //     context: context,
   //     builder: (dialogContext) => SimpleDialog(
@@ -154,9 +318,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   //       ],
   //     ),
   //   );
-
+  //
   //   if (!mounted || selectedMode == null) return;
-
+  //
   //   await ThemePreferences.instance.save(selectedMode);
   // }
 
@@ -192,7 +356,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ? 'Export file is ready.'
           : missingReceiptCount == 1
           ? 'Export file is ready. 1 receipt image is missing.'
-          : 'Export file is ready. $missingReceiptCount receipt images is missing.';
+          : 'Export file is ready. $missingReceiptCount receipt images are missing.';
 
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -400,14 +564,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await ReceiptStorage.deleteAll();
 
       if (!mounted) return;
+
       _showSettingsMessage(
-        'This device’s transactions and receipts has been deleted. Cloud data remains.',
+        'This device’s transactions and receipts have been deleted. Cloud data remains.',
       );
     } catch (error, stackTrace) {
       debugPrint('Could not reset app data: $error');
       debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
+
       _showSettingsMessage(
         'Could not finish resetting app data. Some receipt files may remain.',
       );
@@ -449,6 +615,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     );
                   },
                 ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_none),
+                  title: const Text('Daily reminder'),
+                  subtitle: const Text(
+                    'A daily reminder to log transactions',
+                  ),
+                  value: _isDailyReminderEnabled,
+                  onChanged: _isLoadingReminder ? null : _setDailyReminder,
+                ),
+                if (_isDailyReminderEnabled)
+                  _SettingsRow(
+                    icon: Icons.schedule,
+                    title: 'Reminder time',
+                    value: _dailyReminderTime.format(context),
+                    onTap: _changeDailyReminderTime,
+                  ),
+
                 // ValueListenableBuilder<ThemeMode>(
                 //   valueListenable: ThemePreferences.instance.current,
                 //   builder: (context, mode, child) {
@@ -464,20 +647,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 //   icon: Icons.language_outlined,
                 //   title: 'Language',
                 //   value: 'English',
-                // ),
-                // _SettingsRow(
-                //   icon: Icons.notifications_none,
-                //   title: 'Notification',
-                //   showChevron: false,
-                //   trailing: Switch(
-                //     value: _notificationEnable,
-                //     activeTrackColor: Colors.teal,
-                //     onChanged: ((value) {
-                //       setState(() {
-                //         _notificationEnable = value;
-                //       });
-                //     }),
-                //   ),
                 // ),
               ],
             ),
@@ -648,6 +817,7 @@ class _SettingsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rowColor = isDestructive ? Theme.of(context).colorScheme.error : null;
+
     return InkWell(
       onTap: onTap,
       child: SizedBox(

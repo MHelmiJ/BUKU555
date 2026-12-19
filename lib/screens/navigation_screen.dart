@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:buku555/screens/add_transaction_screen.dart';
@@ -5,8 +6,8 @@ import 'package:buku555/screens/home_screen.dart';
 import 'package:buku555/screens/settings_screen.dart';
 import 'package:buku555/screens/statistics_screen.dart';
 import 'package:buku555/screens/transaction_screen.dart';
-import 'dart:async';
 import 'package:buku555/data/transaction_sync_service.dart';
+import 'package:buku555/data/daily_reminder_service.dart';
 
 class _LowerCenterDockedFabLocation extends FloatingActionButtonLocation {
   const _LowerCenterDockedFabLocation(this.offsetY);
@@ -38,11 +39,14 @@ class _NavigationScreenState extends State<NavigationScreen>
   void initState() {
     super.initState();
 
-    WidgetsBinding.instance.addObserver(this);
-
-    // Wait until the screen is built before refreshing its child screens.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        DailyReminderService.instance.registerAddTransactionHandler(() {
+          if (mounted) {
+            unawaited(_openAddTransactionScreen());
+          }
+        });
+
         unawaited(_syncAndRefreshCurrentScreen());
       }
     });
@@ -58,6 +62,7 @@ class _NavigationScreenState extends State<NavigationScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    DailyReminderService.instance.unregisterAddTransactionHandler();
     super.dispose();
   }
 
