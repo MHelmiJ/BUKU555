@@ -21,6 +21,11 @@ const List<Category> expenseCategories = [
   Category(name: 'Subscription', icon: Icons.subscriptions, color: Colors.grey),
   Category(name: 'Utilities', icon: Icons.receipt_long, color: Colors.grey),
   Category(name: 'Debt', icon: Icons.account_balance, color: Colors.grey),
+  Category(
+    name: 'Entertainment',
+    icon: Icons.sports_esports,
+    color: Colors.grey,
+  ),
   Category(name: 'Insurance', icon: Icons.shield, color: Colors.grey),
   Category(name: 'Others', icon: Icons.more_horiz, color: Colors.grey),
 ];
